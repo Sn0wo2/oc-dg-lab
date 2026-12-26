@@ -1,0 +1,8 @@
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  - glob@15.0.14
+  - minimatch@11.0.27
+overrides:
+  glob: 15.0.14
+  minimatch: 11.0.27
+  tar: 8.2.1
