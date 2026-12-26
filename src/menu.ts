@@ -92,11 +92,9 @@ export function createMenu(ctx: Plugin.Context, runtime: Awaited<ReturnType<type
 					if (!live.socket) await connect(host)
 					if (!live.link) text = "Connecting…"
 					else {
-						pairing = live.link
+						if (cmd === "link") pairing = live.link
 						text =
-							cmd === "link"
-								? live.link
-								: `${live.link}\n${await QRCode.toString(live.link, { type: "utf8", margin: 2 })}`
+							cmd === "link" ? live.link : await QRCode.toString(live.link, { type: "utf8", margin: 2 })
 						choices = ["device", cmd === "link" ? "qr" : "link"]
 					}
 				} catch {

@@ -11,17 +11,13 @@ export default Plugin.define({
 		const { profiles, live, controller, stop, trigger } = runtime
 		const { saved } = profiles
 		const menu = createMenu(ctx, runtime)
+		const forms = ctx.session.form
 		const seen = new Set<string>()
 		const pending = new Map<
 			string,
-			{
-				sessionID: string
-				choices: string[]
-				prompt: string
-				revision: number
-			}
+			{ sessionID: string; reply: (answer: Record<string, unknown>) => Promise<void> }
 		>()
-		async function run(sessionID: string, input: string, intensity?: number, confirmed = false) {
+		async function run(sessionID: string, input: string, intensity?: number, confirmed = false): Promise<void> {
 			const { title, choices, maximum, prompt, revision, pairing, labels } = await menu(
 				sessionID,
 				input,
@@ -48,9 +44,27 @@ export default Plugin.define({
 							value,
 						})),
 					}
-			pending.set(id, { sessionID, choices, prompt, revision })
+			pending.set(id, {
+				sessionID,
+				async reply(answer) {
+					if (controller.signal.aborted) return
+					const { choice, intensity } = answer
+					if (maximum) {
+						if (revision !== live.revision) return run(sessionID, "status")
+						if (typeof intensity === "number") return run(sessionID, prompt, intensity)
+						return
+					}
+					if (typeof choice !== "string" || choice === "close" || !choices.includes(choice)) return
+					return run(
+						sessionID,
+						revision === live.revision || choice === "stop" ? choice : "status",
+						undefined,
+						true,
+					)
+				},
+			})
 			try {
-				await ctx.session.form.create({
+				await forms.create({
 					sessionID,
 					id,
 					title: "DG-LAB",
@@ -66,6 +80,7 @@ export default Plugin.define({
 							]
 						: [field],
 				})
+				if (controller.signal.aborted) await forms.cancel({ sessionID, formID: id }).catch(() => {})
 			} catch (error) {
 				pending.delete(id)
 				throw error
@@ -94,11 +109,13 @@ export default Plugin.define({
 			}
 		})
 		const registration = await ctx.command.transform((editor) => {
-			editor.add({
-				name: "dg",
-				description: "DG-LAB · Pairing, devices and feedback",
-				execute: ({ sessionID, prompt }) => run(sessionID, prompt.text.trim().replace(/^\/dg(?:\s+|$)/, "")),
-			})
+			for (const name of ["dg", "dglab"])
+				editor.add({
+					name,
+					description: "DG-LAB · Pairing, devices and feedback",
+					execute: ({ sessionID, prompt }) =>
+						run(sessionID, prompt.text.trim().replace(/^\/dg(?:lab)?(?:\s+|$)/, "")),
+				})
 		})
 		await ctx.command.reload()
 		void (async () => {
@@ -115,21 +132,7 @@ export default Plugin.define({
 					const item = pending.get(event.data.id)
 					if (!item || item.sessionID !== event.data.sessionID) continue
 					pending.delete(event.data.id)
-					if (event.type === "form.cancelled") continue
-					if (!item.choices.length) {
-						const intensity = event.data.answer["intensity"]
-						if (item.revision === live.revision && typeof intensity === "number")
-							void run(item.sessionID, item.prompt, intensity).catch(console.error)
-						continue
-					}
-					const action = event.data.answer["choice"]
-					if (typeof action === "string" && action !== "close" && item.choices.includes(action))
-						void run(
-							item.sessionID,
-							item.revision === live.revision || action === "stop" ? action : "status",
-							undefined,
-							true,
-						).catch(console.error)
+					if (event.type === "form.replied") void item.reply(event.data.answer).catch(console.error)
 					continue
 				}
 				if (event.type === "session.deleted") {
@@ -158,7 +161,7 @@ export default Plugin.define({
 				rpc.dispose(),
 				profiles.writes,
 				...Array.from(pending, ([formID, { sessionID }]) =>
-					ctx.session.form.cancel({ sessionID, formID }).catch(() => {}),
+					forms.cancel({ sessionID, formID }).catch(() => {}),
 				),
 			])
 		}
