@@ -127,19 +127,18 @@ export function createMenu(ctx: Plugin.Context, runtime: Awaited<ReturnType<type
 				} else text = "Device unavailable. Refresh the list."
 			} else if (live.active) text = "Stop feedback before switching devices."
 			else {
-				if (!slots.length)
+				if (!slots.length) {
 					text =
 						ceiling().toString() +
 						(live.lan && !live.socket?.clientIds.length ? `\n${live.lan.status}` : "")
+					add("device", "Refresh devices")
+				}
 				for (const slot of slots) {
 					const name = (slot.name || "COYOTE") + (slot.slotId === state.slot ? " (last used)" : "")
 					add(
 						`device ${slot.clientId}/${slot.slotId}`,
 						slots.length === 1 ? `Select ${name}` : `${name} · ${slot.clientId.slice(-4)}/${slot.slotId}`,
 					)
-				}
-				if (!slots.length) {
-					add("device", "Refresh devices")
 				}
 			}
 		} else if (cmd === "enable" || (cmd === "mode" && key === "auto")) {
@@ -220,27 +219,20 @@ export function createMenu(ctx: Plugin.Context, runtime: Awaited<ReturnType<type
 				} else if (cmd === "pauseEvent" && profile.intensity && (value === "on" || value === "off")) {
 					profile.paused = value === "on"
 					save = "feedback"
-				} else if (cmd === "interval") {
-					if (intervals.includes(Number(value))) {
-						profile.interval = Number(value)
-						save = "feedback"
+				} else if (cmd === "interval" || cmd === "duration") {
+					const cooldown = cmd === "interval"
+					const values = cooldown ? intervals : durations
+					const selected = Number(value)
+					if (values.includes(selected)) {
+						profile[cmd] = selected
+						save = cooldown ? "feedback" : "durations"
 					} else {
 						returnTo = back
-						heading = `Global cooldown ${settings.cooldown} s · Longer interval applies`
-						for (const sec of intervals)
-							add(
-								`interval ${event} ${sec}`,
-								(sec === profile.interval ? "✓ " : "") + (sec ? `${sec} s` : "Use global"),
-							)
-					}
-				} else if (cmd === "duration") {
-					if (durations.includes(Number(value))) {
-						profile.duration = Number(value)
-						save = "durations"
-					} else {
-						for (const ms of durations)
-							add(`duration ${event} ${ms}`, `${ms === profile.duration ? "✓ " : ""}${ms} ms`)
-						returnTo = back
+						if (cooldown) heading = `Global cooldown ${settings.cooldown} s · Longer interval applies`
+						for (const amount of values) {
+							const label = amount ? `${amount} ${cooldown ? "s" : "ms"}` : "Use global"
+							add(`${cmd} ${event} ${amount}`, (amount === profile[cmd] ? "✓ " : "") + label)
+						}
 					}
 				} else if (cmd === "pulse" || cmd === "wave") {
 					const pick = waves.find((w) => w.id === value || w.label.cn === value)
@@ -265,12 +257,7 @@ export function createMenu(ctx: Plugin.Context, runtime: Awaited<ReturnType<type
 				if (save === "durations") stored[event] = profile.duration
 				if (save === "feedback") {
 					const { intensity, interval, paused, wave } = profile
-					saved[event] = {
-						intensity,
-						interval,
-						paused,
-						wave: wave?.label.cn ?? "",
-					}
+					saved[event] = { intensity, interval, paused, wave: wave?.label.cn ?? "" }
 				}
 				if (!maximum && !choices.length && !text) {
 					if (event.startsWith("tool:")) returnTo = "tools"
@@ -376,16 +363,6 @@ export function createMenu(ctx: Plugin.Context, runtime: Awaited<ReturnType<type
 						: "◌  Waiting for scan"
 					: `${device()?.name ?? "DG-LAB"} · Channel ${settings.channel} · ${live.active ? "● Auto · All sessions" : "Manual"}`
 		const title = [heading || status, profiles.notice, text].filter(Boolean).join("\n")
-		return {
-			title,
-			choices,
-			maximum,
-			prompt,
-			returnTo,
-			revision: live.revision,
-			pairing,
-			labels,
-			sent,
-		}
+		return { title, choices, maximum, prompt, returnTo, revision: live.revision, pairing, labels, sent }
 	}
 }
