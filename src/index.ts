@@ -109,13 +109,11 @@ export default Plugin.define({
 			}
 		})
 		const registration = await ctx.command.transform((editor) => {
-			for (const name of ["dg", "dglab"])
-				editor.add({
-					name,
-					description: "DG-LAB · Pairing, devices and feedback",
-					execute: ({ sessionID, prompt }) =>
-						run(sessionID, prompt.text.trim().replace(/^\/dg(?:lab)?(?:\s+|$)/, "")),
-				})
+			editor.add({
+				name: "dglab",
+				description: "DG-LAB · Pairing, devices and feedback",
+				execute: ({ sessionID, prompt }) => run(sessionID, prompt.text.trim().replace(/^\/dglab(?:\s+|$)/, "")),
+			})
 		})
 		await ctx.command.reload()
 		void (async () => {

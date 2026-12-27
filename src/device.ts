@@ -61,11 +61,11 @@ export async function createDevice(ctx: Plugin.Context) {
 		live.selected && live.socket?.getClient(live.selected.clientId)?.getDevice(live.selected.slotId)
 	function ceiling() {
 		const slot = device()
-		if (!live.socket?.targetId) return "Relay disconnected. Use /dg connect or /dg lan to pair again."
+		if (!live.socket?.targetId) return "Relay disconnected. Use /dglab connect or /dglab lan to pair again."
 		if (!live.socket.clientIds.length) return "Relay connected. Scan the QR code with your phone."
 		if (!slot)
 			return live.socket.clients.some((c) => c.devices.length)
-				? "No device selected. Open /dg device to select a device."
+				? "No device selected. Open /dglab device to select a device."
 				: "Phone paired. Waiting for devices. Check Bluetooth."
 		if (slot.type !== "COYOTE_020" && slot.type !== "COYOTE_030") return "Supported devices are COYOTE V2 and V3."
 		if (slot.slotState?.hasDevice === false) return "Device disconnected. Check Bluetooth."
